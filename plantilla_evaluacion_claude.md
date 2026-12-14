@@ -38,7 +38,33 @@ Devuelve ÚNICAMENTE un JSON válido, sin texto adicional, con este esquema:
 
 ## Reglas
 
-1. **estudiante**: debe coincidir exactamente con uno de estos nombres (en mayúsculas):
+1. **estudiante**: debe coincidir exactamente con un nombre de la cohorte (año lectivo) que esté abierta en la app al importar. Selecciona primero el año lectivo en la cabecera de la app.
+
+   **EI 2027 · 2BGU** (apellidos y nombres, en mayúsculas):
+   - ALBAN ALTAMIRANO GIANELLA ALEJANDRA
+   - ASPIAZU SOTOMAYOR CAMILA ANDREA
+   - BARON MEJIA JULIAN ANDRES
+   - CAMPUZANO SALAZAR JUAN JOSE
+   - CHALEN HERRERA VICENTE MANUEL
+   - DE LA CRUZ NARANJO MATEO ANDRES
+   - FLOR LEON JACINTO ANDRES
+   - GRANDA CONSTANTINE XAVIER ALEJANDRO
+   - GUERRERO HERDOIZA IVANNA BEATRIZ
+   - MARTINEZ LUNA MATIAS ALEJANDRO
+   - MENDIBURO CEDEÑO ADRIAN MATHIAS
+   - MOLANO CASTRO EMMANUEL
+   - MURILLO CHÁVEZ SERGIO MARTIN
+   - ORTIZ EGAS SEBASTIAN ANDRES
+   - ORTIZ MONTENEGRO CARLOS EDUARDO
+   - PABON RENGIFO VALESKA NAOMY
+   - ROMERO MONCADA JUAN MARTIN
+   - SIERRA TOALA ERNESTO ANDRES
+   - STARK ROMAN ALEJANDRA BRIANNA
+   - TAMAYO BONILLA DOMENICA FIORELLA
+   - VIZCAINO BONILLA JULIO ANTONIO
+   - VIZHÑAY VELEZ VALERIA ISABEL
+
+   **EI 2026 · 3BGU**:
    - EMILIA TORRES
    - FRANCISCO GARCIA
    - DOMENICA ZUNIGA
@@ -51,6 +77,8 @@ Devuelve ÚNICAMENTE un JSON válido, sin texto adicional, con este esquema:
    - AMIR VIZCAINO
    - VALERIE GAUNA
    - FIORELLA GARCES
+
+   Si el estudiante está marcado como retirado, la importación lo rechaza hasta que se restaure.
 
 2. **comentario**: SOLO el número entero 1, 2 o 3. NO uses "C1", "C2", "C3", "Comentario 1" ni texto similar. Ejemplo correcto: `"comentario": 1`. Ejemplo INCORRECTO: `"comentario": "C1"`.
 

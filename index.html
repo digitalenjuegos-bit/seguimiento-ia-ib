@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Seguimiento IA — Economía IB NM 2026 - Logos Academy</title>
+  <title>Seguimiento IA — Economía IB NM - Logos Academy</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -23,7 +23,7 @@
         <span class="login-logo-mark" aria-hidden="true">IA</span>
       </div>
       <h1 class="login-title">Seguimiento IA</h1>
-      <p class="login-subtitle">Economía IB Nivel Medio 2026 · Logos Academy</p>
+      <p class="login-subtitle">Economía IB Nivel Medio · Logos Academy</p>
       <form id="loginForm" class="login-form" autocomplete="off">
         <label for="loginKey" class="visually-hidden">Clave de acceso</label>
         <input type="password" id="loginKey" class="login-input" placeholder="Clave de acceso" autocomplete="off">
@@ -43,11 +43,15 @@
         <div class="header-brand">
           <span class="brand-mark" aria-hidden="true">IA</span>
           <div>
-            <h1 class="app-title">Seguimiento IA — Economía IB NM 2026</h1>
+            <h1 class="app-title" id="appTitle">Seguimiento IA — Economía IB NM</h1>
             <p class="app-subtitle">Evaluación Interna · Logos Academy</p>
           </div>
         </div>
         <div class="header-actions">
+          <label class="cohorte-select-wrap" for="selCohorte">
+            <span class="cohorte-label">Año lectivo</span>
+            <select id="selCohorte" class="cohorte-select" aria-label="Año lectivo"></select>
+          </label>
           <button id="btnBackup" class="btn-ghost" type="button">Descargar respaldo JSON</button>
           <button id="btnImportarMasiva" class="btn-ghost" type="button">Importación masiva</button>
           <button id="btnPrintTodos" class="btn-ghost" type="button">Imprimir todos</button>
@@ -91,7 +95,13 @@
         </section>
 
         <section class="card" aria-label="Tabla de estudiantes">
-          <h2 class="section-title">Estudiantes</h2>
+          <div class="tabla-toolbar">
+            <h2 class="section-title">Estudiantes</h2>
+            <div class="tabla-toolbar-acciones">
+              <label class="chk-retirados"><input type="checkbox" id="chkRetirados"> Mostrar retirados <span id="retiradosInfo" class="th-sub"></span></label>
+              <button id="btnAgregarEst" class="btn-secundario" type="button">+ Agregar estudiante</button>
+            </div>
+          </div>
           <div class="table-wrap">
 <table class="data-table" id="generalTable">
 <thead>
@@ -163,6 +173,7 @@
         <div class="detail-actions">
           <button id="btnImportar" class="btn-import" type="button">Importar evaluación</button>
           <button id="btnSaveDetail" class="btn-primary" type="button">Guardar cambios</button>
+          <button id="btnRetiro" class="btn-retiro" type="button">Marcar como retirado</button>
           <span id="saveStatus" class="save-status" role="status"></span>
         </div>
       </div>
