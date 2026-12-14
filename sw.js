@@ -10,7 +10,7 @@
 // su persistencia offline es propia y cachear sus requests causaría
 // conflictos con la conexión en tiempo real.
 
-const CACHE_NAME = 'seguimiento-ia-ib-v4';
+const CACHE_NAME = 'seguimiento-ia-ib-v5';
 
 const ASSETS_TO_CACHE = [
   '/seguimiento-ia-ib/',
@@ -27,7 +27,7 @@ const ASSETS_TO_CACHE = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(ASSETS_TO_CACHE))
+      .then((cache) => cache.addAll(ASSETS_TO_CACHE.map((u) => new Request(u, { cache: 'reload' }))))
       .then(() => self.skipWaiting())
   );
 });
@@ -55,19 +55,17 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // GET estáticos: cache-first, cacheando nuevos assets encontrados.
-  if (event.request.method === 'GET') {
+  // GET propios: red primero (siempre la versión publicada más reciente);
+  // si no hay conexión, se usa la copia en caché.
+  if (event.request.method === 'GET' && url.origin === self.location.origin) {
     event.respondWith(
-      caches.match(event.request).then((cached) => {
-        if (cached) return cached;
-        return fetch(event.request).then((response) => {
-          if (response && response.status === 200 && response.type === 'basic') {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-          }
-          return response;
-        });
-      })
+      fetch(event.request, { cache: 'no-cache' }).then((response) => {
+        if (response && response.status === 200 && response.type === 'basic') {
+          const clone = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+        }
+        return response;
+      }).catch(() => caches.match(event.request))
     );
   }
 });
