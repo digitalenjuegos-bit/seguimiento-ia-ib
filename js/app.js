@@ -10,16 +10,17 @@
 //
 // Persistencia: Firebase RTDB (nodo 'seguimiento_ia_ib'; cada año lectivo
 // posterior a 2026 en su subnodo, p. ej. 'seguimiento_ia_ib/cohorte_2027') si está disponible;
-// si no, localStorage (modo local). Acceso con clave DOCENTE2026.
+// si no, localStorage (modo local). Acceso con la cuenta docente de Firebase
+// Authentication (correo y contraseña); las reglas de la base solo dejan
+// leer y escribir 'seguimiento_ia_ib' a esa cuenta.
 
 (function () {
   'use strict';
 
   // ===== Constantes =====
-  var CLAVE_ACCESO = 'DOCENTE2026';
+  var CORREO_DOCENTE = 'docente.ada4@logosacademy.edu.ec';
   var LS_KEY = 'seguimiento_ia_ib_data';
   var LS_EDITLOG = 'seguimiento_ia_ib_editLog';
-  var LS_SESSION = 'seguimiento_ia_ib_session';
   var MAX_EDITLOG_LOCAL = 500;
   var LS_COHORTE = 'seguimiento_ia_ib_cohorte';
 
@@ -65,6 +66,11 @@
 
   // ===== Inicialización Firebase =====
   function initFirebase() {
+    if (db) return true;
+    if (window.FIREBASE_CONFIGURED && window.firebase && window.firebase.apps.length) {
+      db = window.firebase.database();
+      return true;
+    }
     if (window.FIREBASE_CONFIGURED && window.firebase && !window.firebase.apps.length) {
       try {
         window.firebase.initializeApp(window.FIREBASE_CONFIG);
@@ -233,32 +239,45 @@ function calcularSumaComentarios(est) {
     } catch (e) {}
   }
 
-  // ===== Login =====
-  function checkSession() {
-    try { return sessionStorage.getItem(LS_SESSION) === 'ok'; }
-    catch (e) { return false; }
+  // ===== Login (Firebase Authentication) =====
+  function auth() {
+    return (window.firebase && window.firebase.auth) ? window.firebase.auth() : null;
   }
 
-  function doLogin() {
-    var key = $('loginKey').value;
-    if (key === CLAVE_ACCESO) {
-      try { sessionStorage.setItem(LS_SESSION, 'ok'); } catch (e) {}
-      $('loginError').hidden = true;
-      showApp();
-    } else {
-      $('loginError').hidden = false;
-      $('loginKey').value = '';
-      $('loginKey').focus();
-    }
-  }
-
-  function doLogout() {
-    try { sessionStorage.removeItem(LS_SESSION); } catch (e) {}
+  function mostrarLogin(msg) {
     $('app').hidden = true;
     $('loginScreen').hidden = false;
     $('loginKey').value = '';
-    $('loginError').hidden = true;
+    if (msg) { $('loginError').textContent = msg; $('loginError').hidden = false; }
+    else { $('loginError').hidden = true; }
+    if ($('loginEmail') && !$('loginEmail').value) $('loginEmail').value = CORREO_DOCENTE;
     $('loginKey').focus();
+  }
+
+  function doLogin() {
+    var a = auth();
+    if (!a) { mostrarLogin('No se pudo conectar con Firebase. Revisa tu conexión a internet.'); return; }
+    var email = ($('loginEmail') ? $('loginEmail').value : CORREO_DOCENTE).trim();
+    var pass = $('loginKey').value;
+    $('loginError').hidden = true;
+    var btn = document.querySelector('.btn-login');
+    if (btn) { btn.disabled = true; btn.textContent = 'Ingresando…'; }
+    a.signInWithEmailAndPassword(email, pass).catch(function (e) {
+      var code = (e && e.code) || '';
+      var msg = 'No se pudo ingresar. Intenta de nuevo.';
+      if (/wrong-password|invalid-credential|invalid-login|user-not-found|invalid-email/.test(code)) msg = 'Correo o contraseña incorrectos.';
+      else if (/too-many-requests/.test(code)) msg = 'Demasiados intentos. Espera unos minutos.';
+      else if (/network/.test(code)) msg = 'Sin conexión a internet.';
+      mostrarLogin(msg);
+    }).then(function () {
+      if (btn) { btn.disabled = false; btn.textContent = 'Ingresar'; }
+    });
+  }
+
+  function doLogout() {
+    var a = auth();
+    if (a) a.signOut();
+    mostrarLogin();
   }
 
   function showApp() {
@@ -1257,12 +1276,13 @@ function bindEvents() {
     bindEvents();
     registerSW();
 
-    if (checkSession()) {
-      showApp();
-    } else {
-      $('loginScreen').hidden = false;
-      $('loginKey').focus();
-    }
+    initFirebase();
+    var a = auth();
+    if (!a) { mostrarLogin('No se pudo cargar Firebase. Revisa tu conexión y recarga la página.'); return; }
+    a.onAuthStateChanged(function (user) {
+      if (user) { if ($('app').hidden) showApp(); }
+      else { mostrarLogin(); }
+    });
   }
 
   if (document.readyState === 'loading') {
