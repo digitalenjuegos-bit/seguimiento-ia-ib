@@ -442,7 +442,54 @@ const ESTUDIANTES_INICIALES = [
   }
 ];
 
+
+// ============================================
+// COHORTE EI 2027 (2BGU, ciclo 2026-2027)
+// Nombres tomados de las carpetas de Drive "Evaluación Interna 2027 Economía 2BGU".
+// Para agregar o retirar estudiantes no hace falta editar este archivo:
+// se hace desde la app (botón "Agregar estudiante" y "Marcar como retirado").
+// ============================================
+const NOMBRES_2027 = [
+  "ALBAN ALTAMIRANO GIANELLA ALEJANDRA",
+  "ASPIAZU SOTOMAYOR CAMILA ANDREA",
+  "BARON MEJIA JULIAN ANDRES",
+  "CAMPUZANO SALAZAR JUAN JOSE",
+  "CHALEN HERRERA VICENTE MANUEL",
+  "DE LA CRUZ NARANJO MATEO ANDRES",
+  "FLOR LEON JACINTO ANDRES",
+  "GRANDA CONSTANTINE XAVIER ALEJANDRO",
+  "GUERRERO HERDOIZA IVANNA BEATRIZ",
+  "MARTINEZ LUNA MATIAS ALEJANDRO",
+  "MENDIBURO CEDEÑO ADRIAN MATHIAS",
+  "MOLANO CASTRO EMMANUEL",
+  "MURILLO CHÁVEZ SERGIO MARTIN",
+  "ORTIZ EGAS SEBASTIAN ANDRES",
+  "ORTIZ MONTENEGRO CARLOS EDUARDO",
+  "PABON RENGIFO VALESKA NAOMY",
+  "ROMERO MONCADA JUAN MARTIN",
+  "SIERRA TOALA ERNESTO ANDRES",
+  "STARK ROMAN ALEJANDRA BRIANNA",
+  "TAMAYO BONILLA DOMENICA FIORELLA",
+  "VIZCAINO BONILLA JULIO ANTONIO",
+  "VIZHÑAY VELEZ VALERIA ISABEL"
+];
+
+const ESTUDIANTES_2027 = NOMBRES_2027.map(function (n) { return { nombre: n, retirado: false }; });
+
+// ============================================
+// COHORTES (años lectivos)
+// Cada cohorte guarda sus datos en su propia ruta de Firebase, así que
+// cambiar de año lectivo nunca mezcla ni borra los datos de otro año.
+// La cohorte 2026 conserva la ruta original ('seguimiento_ia_ib').
+// ============================================
+const COHORTES = [
+  { id: '2027', etiqueta: 'EI 2027 · 2BGU', anio: '2027', fbSubpath: 'cohorte_2027', lsKey: 'seguimiento_ia_ib_data_2027', iniciales: ESTUDIANTES_2027 },
+  { id: '2026', etiqueta: 'EI 2026 · 3BGU', anio: '2026', fbSubpath: '', lsKey: 'seguimiento_ia_ib_data', iniciales: ESTUDIANTES_INICIALES }
+];
+
 // Exportar para uso en el navegador
 if (typeof window !== 'undefined') {
   window.ESTUDIANTES_INICIALES = ESTUDIANTES_INICIALES;
+  window.ESTUDIANTES_2027 = ESTUDIANTES_2027;
+  window.COHORTES = COHORTES;
 }

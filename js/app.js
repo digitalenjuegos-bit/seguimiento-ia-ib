@@ -8,7 +8,8 @@
 // C2 macro, C3 internacional), cada uno /14 (A=3,B=2,C=3,D=3,E=3), más
 // portafolio (F /3, total /45).
 //
-// Persistencia: Firebase RTDB (nodo 'seguimiento_ia_ib') si está disponible;
+// Persistencia: Firebase RTDB (nodo 'seguimiento_ia_ib'; cada año lectivo
+// posterior a 2026 en su subnodo, p. ej. 'seguimiento_ia_ib/cohorte_2027') si está disponible;
 // si no, localStorage (modo local). Acceso con clave DOCENTE2026.
 
 (function () {
@@ -20,12 +21,44 @@
   var LS_EDITLOG = 'seguimiento_ia_ib_editLog';
   var LS_SESSION = 'seguimiento_ia_ib_session';
   var MAX_EDITLOG_LOCAL = 500;
+  var LS_COHORTE = 'seguimiento_ia_ib_cohorte';
 
   // ===== Estado =====
   var db = null;
   var estudiantes = [];
   var estudianteActual = null; // índice en 'estudiantes'
   var storageMode = 'local';   // 'local' | 'cloud'
+  var cohorteId = null;        // id de la cohorte (año lectivo) activa
+  var mostrarRetirados = false;
+
+  // ===== Cohortes (años lectivos) =====
+  function listaCohortes() {
+    if (window.COHORTES && window.COHORTES.length) return window.COHORTES;
+    return [{ id: '2026', etiqueta: 'EI 2026', anio: '2026', fbSubpath: '', lsKey: LS_KEY, iniciales: window.ESTUDIANTES_INICIALES || [] }];
+  }
+  function cohorteActual() {
+    var lista = listaCohortes();
+    for (var i = 0; i < lista.length; i++) if (lista[i].id === cohorteId) return lista[i];
+    return lista[0];
+  }
+  function fbPath() {
+    var c = cohorteActual();
+    return c.fbSubpath ? window.FB_PATH + '/' + c.fbSubpath : window.FB_PATH;
+  }
+  function lsKey() { return cohorteActual().lsKey || LS_KEY; }
+  function iniciales() {
+    return JSON.parse(JSON.stringify(cohorteActual().iniciales || [])).map(normalizarEstudiante);
+  }
+  function elegirCohorteInicial() {
+    var guardada = null;
+    try { guardada = localStorage.getItem(LS_COHORTE); } catch (e) {}
+    var lista = listaCohortes();
+    cohorteId = lista[0].id;
+    for (var i = 0; i < lista.length; i++) if (lista[i].id === guardada) cohorteId = guardada;
+  }
+  function activos() {
+    return estudiantes.filter(function (e) { return !e.retirado; });
+  }
 
   // ===== Helpers DOM =====
   function $(id) { return document.getElementById(id); }
@@ -65,13 +98,13 @@
   // ===== Persistencia: localStorage =====
   function lsRead() {
     try {
-      var raw = localStorage.getItem(LS_KEY);
+      var raw = localStorage.getItem(lsKey());
       return raw ? JSON.parse(raw) : null;
     } catch (e) { return null; }
   }
 
   function lsWrite(data) {
-    try { localStorage.setItem(LS_KEY, JSON.stringify(data)); return true; }
+    try { localStorage.setItem(lsKey(), JSON.stringify(data)); return true; }
     catch (e) { return false; }
   }
 
@@ -123,6 +156,7 @@ function calcularSumaComentarios(est) {
       if (!c.alertas) c.alertas = [];
       if (c.retroalimentacion === undefined) c.retroalimentacion = '';
     });
+    est.retirado = !!est.retirado;
     if (!est.portafolio) est.portafolio = { f: null, total45: null };
     if (est.portafolio.f === undefined) est.portafolio.f = null;
     if (est.portafolio.total45 === undefined) est.portafolio.total45 = null;
@@ -138,14 +172,14 @@ function calcularSumaComentarios(est) {
   function cargarDatos() {
     // 1. Intentar Firebase
     if (db) {
-      return fbRead(window.FB_PATH).then(function (val) {
+      return fbRead(fbPath()).then(function (val) {
         if (val && val.estudiantes && Array.isArray(val.estudiantes)) {
           estudiantes = val.estudiantes.map(normalizarEstudiante);
           storageMode = 'cloud';
           return;
         }
         // No hay datos en la nube: sembrar con los iniciales
-        estudiantes = JSON.parse(JSON.stringify(window.ESTUDIANTES_INICIALES)).map(normalizarEstudiante);
+        estudiantes = iniciales();
         storageMode = 'cloud';
         return persistirTodo().catch(function () { /* si falla, queda local */ });
       }).catch(function () {
@@ -164,7 +198,7 @@ function calcularSumaComentarios(est) {
     if (local && local.estudiantes && Array.isArray(local.estudiantes)) {
       estudiantes = local.estudiantes.map(normalizarEstudiante);
     } else {
-      estudiantes = JSON.parse(JSON.stringify(window.ESTUDIANTES_INICIALES)).map(normalizarEstudiante);
+      estudiantes = iniciales();
       lsWrite({ estudiantes: estudiantes });
     }
   }
@@ -173,7 +207,7 @@ function calcularSumaComentarios(est) {
   function persistirTodo() {
     var data = { estudiantes: estudiantes };
     if (db) {
-      return fbWrite(window.FB_PATH, data);
+      return fbWrite(fbPath(), data);
     }
     return Promise.resolve(lsWrite(data));
   }
@@ -182,12 +216,13 @@ function calcularSumaComentarios(est) {
   function logEdicion(estudianteNombre, campo, valor) {
     var entry = {
       ts: new Date().toISOString(),
+      cohorte: cohorteActual().id,
       estudiante: estudianteNombre,
       campo: campo,
       valor: valor
     };
     if (db) {
-      fbPush(window.FB_PATH + '/_editLog', entry).catch(function () {});
+      fbPush(fbPath() + '/_editLog', entry).catch(function () {});
     }
     // También en localStorage (acotado)
     try {
@@ -230,6 +265,38 @@ function calcularSumaComentarios(est) {
     $('loginScreen').hidden = true;
     $('app').hidden = false;
     initFirebase();
+    if (!cohorteId) elegirCohorteInicial();
+    pintarSelectorCohorte();
+    actualizarTitulos();
+    cargarDatos().then(function () {
+      verificarConexion();
+      renderGeneral();
+      mostrarVista('general');
+    });
+  }
+
+  // ===== Selector de año lectivo =====
+  function pintarSelectorCohorte() {
+    var sel = $('selCohorte');
+    if (!sel) return;
+    sel.innerHTML = listaCohortes().map(function (c) {
+      return '<option value="' + escAttr(c.id) + '"' + (c.id === cohorteActual().id ? ' selected' : '') + '>' + esc(c.etiqueta) + '</option>';
+    }).join('');
+  }
+
+  function actualizarTitulos() {
+    var c = cohorteActual();
+    var t = 'Seguimiento IA — Economía IB NM · ' + c.etiqueta;
+    if ($('appTitle')) $('appTitle').textContent = t;
+    document.title = t + ' - Logos Academy';
+  }
+
+  function cambiarCohorte(id) {
+    if (id === cohorteId) return;
+    cohorteId = id;
+    try { localStorage.setItem(LS_COHORTE, id); } catch (e) {}
+    estudianteActual = null;
+    actualizarTitulos();
     cargarDatos().then(function () {
       verificarConexion();
       renderGeneral();
@@ -245,7 +312,7 @@ function calcularSumaComentarios(est) {
       badge.className = 'storage-badge local';
       return;
     }
-    fbRead(window.FB_PATH).then(function () {
+    fbRead(fbPath()).then(function () {
       badge.textContent = 'Conectado a la nube (Firebase)';
       badge.className = 'storage-badge cloud';
     }).catch(function () {
@@ -285,21 +352,25 @@ function renderGeneral() {
   tbody.innerHTML = '';
 
   var sumC1 = 0, sumC2 = 0, sumC3 = 0, sumEntregas = 0;
+  var nRetirados = estudiantes.length - activos().length;
 
   estudiantes.forEach(function (est, idx) {
+    if (est.retirado && !mostrarRetirados) return;
     var tr = document.createElement('tr');
     tr.setAttribute('data-idx', idx);
+    if (est.retirado) tr.className = 'fila-retirada';
     tr.addEventListener('click', function () { abrirDetalle(idx); });
 
     var c1n = est.c1 && est.c1.total;
     var c2n = est.c2 && est.c2.total;
     var c3n = est.c3 && est.c3.total;
-    if (c1n !== null && c1n !== undefined && c1n !== '') sumC1++;
-    if (c2n !== null && c2n !== undefined && c2n !== '') sumC2++;
-    if (c3n !== null && c3n !== undefined && c3n !== '') sumC3++;
-
     var entregas = entregasDrive(est);
-    sumEntregas += entregas;
+    if (!est.retirado) {
+      if (c1n !== null && c1n !== undefined && c1n !== '') sumC1++;
+      if (c2n !== null && c2n !== undefined && c2n !== '') sumC2++;
+      if (c3n !== null && c3n !== undefined && c3n !== '') sumC3++;
+      sumEntregas += entregas;
+    }
 
     var alertas = [];
     ['c1', 'c2', 'c3'].forEach(function (k) {
@@ -319,7 +390,7 @@ function renderGeneral() {
     var fDisplay = (fVal !== null) ? '<span class="nota-cell">' + fVal + '<span class="badge badge-' + bandaNota(fVal * 14 / 3) + '"></span></span>' : '<span class="nota-pendiente">—</span>';
 
     tr.innerHTML =
-      '<td class="nombre">' + esc(est.nombre) + '</td>' +
+      '<td class="nombre">' + esc(est.nombre) + (est.retirado ? ' <span class="tag-retirado">Retirado</span>' : '') + '</td>' +
       '<td>' + badgeNota(c1n) + '</td>' +
       '<td>' + badgeNota(c2n) + '</td>' +
       '<td>' + badgeNota(c3n) + '</td>' +
@@ -342,7 +413,11 @@ function renderGeneral() {
     }
   });
 
-  $('sumEstudiantes').textContent = estudiantes.length;
+  $('sumEstudiantes').textContent = activos().length;
+  var info = $('retiradosInfo');
+  if (info) info.textContent = nRetirados ? (nRetirados + ' retirado(s)') : '';
+  var chk = $('chkRetirados');
+  if (chk) chk.checked = mostrarRetirados;
   $('sumC1').textContent = sumC1;
   $('sumC2').textContent = sumC2;
   $('sumC3').textContent = sumC3;
@@ -354,7 +429,12 @@ function abrirDetalle(idx) {
   estudianteActual = idx;
   var est = estudiantes[idx];
 
-  $('detailName').textContent = est.nombre;
+  $('detailName').textContent = est.nombre + (est.retirado ? ' (retirado)' : '');
+  var btnR = $('btnRetiro');
+  if (btnR) {
+    btnR.textContent = est.retirado ? 'Restaurar al programa' : 'Marcar como retirado';
+    btnR.className = est.retirado ? 'btn-secundario' : 'btn-retiro';
+  }
   var avance = (Math.round(calcularAvance(est) * 100) + '%');
   var entregas = entregasDrive(est);
   
@@ -642,7 +722,7 @@ function abrirDetalle(idx) {
 
   // ===== Imprimir reportes de todos los estudiantes =====
   function imprimirTodos() {
-    $('printArea').innerHTML = estudiantes.map(function (est) {
+    $('printArea').innerHTML = activos().map(function (est) {
       return '<div class="rep-pagina">' + htmlReporte(est) + '</div>';
     }).join('');
     window.print();
@@ -763,6 +843,7 @@ function guardarDetalle() {
     var backup = {
       _meta: {
         app: 'seguimiento_ia_ib',
+        cohorte: cohorteActual().id,
         exportDate: new Date().toISOString(),
         storageMode: storageMode
       },
@@ -773,7 +854,7 @@ function guardarDetalle() {
     var a = document.createElement('a');
     var today = new Date().toISOString().split('T')[0];
     a.href = url;
-    a.download = 'seguimiento_ia_ib_backup_' + today + '.json';
+    a.download = 'seguimiento_ia_ib_' + cohorteActual().id + '_backup_' + today + '.json';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -826,7 +907,8 @@ function guardarDetalle() {
     var idx = -1;
     if (obj.estudiante !== undefined && obj.estudiante !== null && String(obj.estudiante).trim() !== '') {
       idx = buscarEstudiante(obj.estudiante);
-      if (idx === -1) errores.push('Estudiante no encontrado: "' + obj.estudiante + '".');
+      if (idx === -1) errores.push('Estudiante no encontrado en ' + cohorteActual().etiqueta + ': "' + obj.estudiante + '".');
+      else if (estudiantes[idx].retirado) errores.push('El estudiante "' + estudiantes[idx].nombre + '" está marcado como retirado. Restáuralo antes de importar.');
     } else if (importModo === 'individual' && estudianteActual !== null) {
       idx = estudianteActual;
     } else {
@@ -939,7 +1021,8 @@ function guardarDetalle() {
         var idxF = obj.estudiante ? buscarEstudiante(obj.estudiante) : -1;
         var fNum = Number(obj.criterioF);
         var erroresF = [];
-        if (idxF === -1) erroresF.push('Estudiante no encontrado: "' + refF + '".');
+        if (idxF === -1) erroresF.push('Estudiante no encontrado en ' + cohorteActual().etiqueta + ': "' + refF + '".');
+        else if (estudiantes[idxF].retirado) erroresF.push('El estudiante está marcado como retirado.');
         if (!Number.isInteger(fNum) || fNum < 0 || fNum > 3) erroresF.push('"criterioF" debe ser un entero de 0 a 3.');
         if (erroresF.length) {
           errCount++;
@@ -1023,13 +1106,63 @@ function guardarDetalle() {
     $('importResults').innerHTML = '';
     ta.placeholder = (modo === 'individual' && estudianteActual !== null)
       ? '{"comentario":1,"titulo":"...","notas":{"A":3,"B":2,"C":2,"D":2,"E":2}}'
-      : '[{"estudiante":"EMILIA TORRES","comentario":1,"titulo":"...","notas":{"A":3,"B":2,"C":2,"D":2,"E":2}}]';
+      : '[{"estudiante":"' + ((activos()[0] || {}).nombre || 'NOMBRE COMPLETO') + '","comentario":1,"titulo":"...","notas":{"A":3,"B":2,"C":2,"D":2,"E":2}}]';
     $('importModal').hidden = false;
     ta.focus();
   }
 
   function cerrarModalImportar() {
     $('importModal').hidden = true;
+  }
+
+  // ===== Retiro, restauración y alta de estudiantes =====
+  // Retirar NO borra datos: el estudiante se oculta de la lista, de los
+  // conteos, de la impresión masiva y de la importación, y se puede restaurar.
+  function alternarRetiro() {
+    if (estudianteActual === null) return;
+    var est = estudiantes[estudianteActual];
+    var msg = est.retirado
+      ? '¿Restaurar a ' + est.nombre + ' al programa? Volverá a la lista con todas sus notas.'
+      : '¿Marcar a ' + est.nombre + ' como retirado del programa? Sus notas se conservan y puedes restaurarlo cuando quieras.';
+    if (!window.confirm(msg)) return;
+    est.retirado = !est.retirado;
+    est.fechaRetiro = est.retirado ? new Date().toISOString().split('T')[0] : null;
+    persistirTodo().then(function () {
+      logEdicion(est.nombre, 'retirado', est.retirado);
+      renderGeneral();
+      if (est.retirado) {
+        mostrarVista('general');
+      } else {
+        abrirDetalle(estudianteActual);
+      }
+    }).catch(function () {
+      est.retirado = !est.retirado;
+      window.alert('No se pudo guardar el cambio. Revisa la conexión.');
+    });
+  }
+
+  function agregarEstudiante() {
+    var nombre = window.prompt('Nombre completo del estudiante (apellidos y nombres), para ' + cohorteActual().etiqueta + ':');
+    if (nombre === null) return;
+    nombre = nombre.replace(/\s+/g, ' ').trim().toUpperCase();
+    if (!nombre) return;
+    var existe = buscarEstudiante(nombre);
+    if (existe !== -1) {
+      if (estudiantes[existe].retirado) {
+        window.alert(nombre + ' ya está en la lista como retirado. Activa "Mostrar retirados", ábrelo y pulsa "Restaurar al programa".');
+      } else {
+        window.alert(nombre + ' ya está en la lista.');
+      }
+      return;
+    }
+    estudiantes.push(normalizarEstudiante({ nombre: nombre, retirado: false }));
+    estudiantes.sort(function (a, b) { return normalizarNombre(a.nombre).localeCompare(normalizarNombre(b.nombre)); });
+    persistirTodo().then(function () {
+      logEdicion(nombre, 'alta', cohorteActual().id);
+      renderGeneral();
+    }).catch(function () {
+      window.alert('No se pudo guardar el estudiante. Revisa la conexión.');
+    });
   }
 
   // ===== Navegación de vistas =====
@@ -1058,6 +1191,10 @@ function bindEvents() {
   $('btnBack').addEventListener('click', function () { mostrarVista('general'); });
   $('btnSaveDetail').addEventListener('click', guardarDetalle);
   $('btnBackup').addEventListener('click', descargarBackup);
+  if ($('selCohorte')) $('selCohorte').addEventListener('change', function () { cambiarCohorte(this.value); });
+  if ($('chkRetirados')) $('chkRetirados').addEventListener('change', function () { mostrarRetirados = this.checked; renderGeneral(); });
+  if ($('btnAgregarEst')) $('btnAgregarEst').addEventListener('click', agregarEstudiante);
+  if ($('btnRetiro')) $('btnRetiro').addEventListener('click', alternarRetiro);
 
   // Auto-calcular total /45 al cambiar criterio F
   $('pfF').addEventListener('input', function () {
