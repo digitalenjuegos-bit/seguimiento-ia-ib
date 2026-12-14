@@ -480,3 +480,37 @@ body.vista-reporte #loginScreen { display: none; }
   .rep-pagina { page-break-after: always; }
   .rep-pagina:last-child { page-break-after: auto; }
 }
+
+/* ===== Año lectivo y retiros ===== */
+.cohorte-select-wrap { display: flex; align-items: center; gap: 8px; color: #fff; font-size: 13px; }
+.cohorte-label { opacity: 0.85; }
+.cohorte-select {
+  font: inherit; font-size: 13px; font-weight: 600;
+  padding: 7px 10px; border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.35);
+  background: rgba(255,255,255,0.12); color: #fff; cursor: pointer;
+}
+.cohorte-select option { color: #1a202c; background: #fff; }
+.tabla-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.tabla-toolbar .section-title { margin: 0; }
+.tabla-toolbar-acciones { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.chk-retirados { font-size: 13px; color: var(--gris-texto); display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.btn-secundario {
+  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+  padding: 8px 14px; border-radius: 8px;
+  border: 1px solid var(--azul); background: var(--blanco); color: var(--azul);
+}
+.btn-secundario:hover { background: var(--azul-claro); }
+.btn-retiro {
+  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+  padding: 10px 16px; border-radius: 8px;
+  border: 1px solid var(--rojo); background: var(--blanco); color: var(--rojo);
+  margin-left: auto;
+}
+.btn-retiro:hover { background: var(--rojo-bg); }
+.detail-actions .btn-secundario { margin-left: auto; padding: 10px 16px; }
+.fila-retirada td { color: #a0aec0; background: #f7f8fa; }
+.tag-retirado {
+  display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px;
+  font-size: 11px; font-weight: 700; background: var(--rojo-bg); color: var(--rojo);
+}
